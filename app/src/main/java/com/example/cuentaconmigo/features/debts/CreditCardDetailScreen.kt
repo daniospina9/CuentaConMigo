@@ -1,6 +1,7 @@
 package com.example.cuentaconmigo.features.debts
 
 import androidx.compose.foundation.clickable
+import com.example.cuentaconmigo.ui.theme.brand
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -16,7 +17,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
@@ -177,7 +177,7 @@ fun CreditCardDetailScreen(
                             Text(
                                 available.toCopString(),
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = if (available < 0) MaterialTheme.colorScheme.error else Color(0xFF2E7D32)
+                                color = if (available < 0) MaterialTheme.colorScheme.error else MaterialTheme.brand.positive
                             )
                         }
                         Row(
@@ -523,7 +523,7 @@ private fun CreditCardTxRow(
         headlineContent = {
             Text(
                 tx.amount.toCopString(),
-                color = if (isCredit) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error
+                color = if (isCredit) MaterialTheme.brand.positive else MaterialTheme.colorScheme.error
             )
         },
         supportingContent = {
@@ -1138,7 +1138,7 @@ private fun ReconciliationDetailDialog(
                     Text(
                         reconciliation.diff.toCopString(),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (reconciliation.hasDifference) MaterialTheme.colorScheme.error else Color(0xFF2E7D32)
+                        color = if (reconciliation.hasDifference) MaterialTheme.colorScheme.error else MaterialTheme.brand.positive
                     )
                 }
                 if (reconciliation.hasDifference) {

@@ -31,6 +31,7 @@ data class BrandColors(
     val accountChipIcon: Color,      // ícono del chip de cuenta de depósito
     val addButtonGradient: Brush,    // gradiente del botón "+" / acciones primarias
     val cardSurface: Color,          // fondo de las cards (tono intermedio)
+    val positive: Color,             // semantic green for positive amounts/status text on surfaces
 )
 
 // === Instancia para tema CLARO ===
@@ -74,6 +75,7 @@ val LightBrand = BrandColors(
     ),
     accountChipIcon = AccountChipGreenDark,
     cardSurface = CardSurface,
+    positive = Color(0xFF2E7D32),
     addButtonGradient = Brush.linearGradient(
         colorStops = arrayOf(
             0.0f to Color(0xFF1EAD40),
@@ -90,8 +92,33 @@ val LightBrand = BrandColors(
     ),
 )
 
-// === Instancia para tema OSCURO (por ahora clona la clara; se afina luego) ===
-val DarkBrand = LightBrand
+// === Instancia para tema OSCURO ===
+// Banner and mic/add gradients keep the green identity; card surfaces are dark greenish grays
+// that sit slightly above DarkColorScheme.surface (Gray10).
+val DarkBrand = BrandColors(
+    bannerGradient = LightBrand.bannerGradient,
+    aiMicGradient = LightBrand.aiMicGradient,
+    aiCardContainer = Color(0xFF1F2B22),
+    bannerOverlay = BannerGreenDark.copy(alpha = 0.3f),
+    onBanner = Color.White,
+    onBannerVariant = Color.White.copy(alpha = 0.7f),
+    bannerDivider = Color.White.copy(alpha = 0.2f),
+    // Dark mode inverts the chip hierarchy: subtle green tint behind, bright icon on top.
+    // Reusing the light translucent gradient over a dark card yields a mid green with the
+    // same luminance as the dark icon, which makes the wallet disappear.
+    accountChipContainer = Brush.linearGradient(
+        colors = listOf(
+            AccountChipGreenLight.copy(alpha = 0.18f),
+            Color(0xFF3FA52B).copy(alpha = 0.12f)
+        ),
+        start = Offset(0f, 0f),
+        end = Offset(0f, Float.POSITIVE_INFINITY)
+    ),
+    accountChipIcon = AccountChipGreenLight,
+    cardSurface = Color(0xFF1E2620),
+    addButtonGradient = LightBrand.addButtonGradient,
+    positive = Green80,
+)
 
 // === El "cableado": deja la caja disponible en todo el árbol de composables ===
 val LocalBrand = staticCompositionLocalOf { LightBrand }

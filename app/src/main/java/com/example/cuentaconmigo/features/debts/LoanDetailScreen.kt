@@ -1,6 +1,7 @@
 package com.example.cuentaconmigo.features.debts
 
 import androidx.compose.foundation.clickable
+import com.example.cuentaconmigo.ui.theme.brand
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,7 +16,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
@@ -99,7 +99,7 @@ fun LoanDetailScreen(
                                 currentBalance.toCopString(),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = if (currentBalance > 0) Color(0xFF2E7D32)
+                                color = if (currentBalance > 0) MaterialTheme.brand.positive
                                         else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -259,7 +259,7 @@ private fun LoanTxRow(
         else -> tx.type.name
     }
     val color = when (tx.type) {
-        SimpleDebtTransactionType.COLLECTION -> Color(0xFF2E7D32)
+        SimpleDebtTransactionType.COLLECTION -> MaterialTheme.brand.positive
         SimpleDebtTransactionType.LOAN_GIVEN -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.tertiary
     }
