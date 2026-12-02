@@ -949,10 +949,13 @@ private fun RegisterExtractDialog(
 ) {
     fun Long?.toDisplayText() = if (this == null || this == 0L) "" else (this / 100).toString()
 
-    var cutOffDate by remember { mutableStateOf(initialExtract?.cutOffDate ?: System.currentTimeMillis()) }
-    var showDatePicker by remember { mutableStateOf(false) }
-    val datePickerState = rememberDatePickerState(initialSelectedDateMillis = cutOffDate)
-    val dateFormatter = remember { SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()) }
+    var cutOffDate by remember {
+        mutableStateOf(
+            initialExtract?.let {
+                java.time.Instant.ofEpochMilli(it.cutOffDate).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+            } ?: LocalDate.now()
+        )
+    }
 
     var billingAmountTfv by remember { mutableStateOf(TextFieldValue(initialExtract?.billingAmount.toDisplayText())) }
     var currentInterestTfv by remember { mutableStateOf(TextFieldValue(initialExtract?.currentInterest.toDisplayText())) }
@@ -962,19 +965,6 @@ private fun RegisterExtractDialog(
     var totalBankBalanceTfv by remember { mutableStateOf(TextFieldValue(initialExtract?.totalBankBalance.toDisplayText())) }
     var minimumPaymentTfv by remember { mutableStateOf(TextFieldValue(initialExtract?.minimumPayment.toDisplayText())) }
     var uncollectedInterestTfv by remember { mutableStateOf(TextFieldValue(initialExtract?.uncollectedInterest.toDisplayText())) }
-
-    if (showDatePicker) {
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    cutOffDate = datePickerState.selectedDateMillis ?: cutOffDate
-                    showDatePicker = false
-                }) { Text("Aceptar") }
-            },
-            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancelar") } }
-        ) { DatePicker(state = datePickerState) }
-    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -989,16 +979,7 @@ private fun RegisterExtractDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Box {
-                    OutlinedTextField(
-                        value = dateFormatter.format(Date(cutOffDate)),
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Fecha de corte") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Box(modifier = Modifier.matchParentSize().clickable { showDatePicker = true })
-                }
+                PastDateField(date = cutOffDate, onDateChange = { cutOffDate = it }, label = "Fecha de corte")
                 OutlinedTextField(
                     value = billingAmountTfv,
                     onValueChange = { billingAmountTfv = filterAmountInput(billingAmountTfv, it) },
@@ -1070,7 +1051,7 @@ private fun RegisterExtractDialog(
             TextButton(
                 onClick = {
                     onConfirm(
-                        cutOffDate,
+                        cutOffDate.toZoneMillis(),
                         billingAmountTfv.text.parseToCentavos() ?: 0L,
                         currentInterestTfv.text.parseToCentavos() ?: 0L,
                         lateInterestTfv.text.parseToCentavos() ?: 0L,

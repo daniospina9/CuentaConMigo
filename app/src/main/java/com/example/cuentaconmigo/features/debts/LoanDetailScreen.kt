@@ -23,11 +23,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.cuentaconmigo.core.util.filterAmountInput
 import com.example.cuentaconmigo.core.util.parseToCentavos
+import com.example.cuentaconmigo.core.ui.PastDateField
 import com.example.cuentaconmigo.core.util.toCopString
+import com.example.cuentaconmigo.core.util.toZoneMillis
 import com.example.cuentaconmigo.domain.model.DepositAccount
 import com.example.cuentaconmigo.domain.model.SimpleDebtTransaction
 import com.example.cuentaconmigo.domain.model.SimpleDebtTransactionType
 import java.text.SimpleDateFormat
+import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
 
@@ -304,23 +307,7 @@ private fun LoanAmountDialog(
     var description by remember { mutableStateOf("") }
     var selectedAccount by remember { mutableStateOf<DepositAccount?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
-    var showDatePicker by remember { mutableStateOf(false) }
-    val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = System.currentTimeMillis()
-    )
-    val selectedDateMillis = datePickerState.selectedDateMillis ?: System.currentTimeMillis()
-    val dateFormatter = remember { SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()) }
-
-    if (showDatePicker) {
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("OK") }
-            }
-        ) {
-            DatePicker(state = datePickerState)
-        }
-    }
+    var date by remember { mutableStateOf(LocalDate.now()) }
 
     val amount = amountTfv.text.parseToCentavos() ?: 0L
     val isValid = amount > 0 && (!showDepositAccount || selectedAccount != null)
@@ -377,18 +364,13 @@ private fun LoanAmountDialog(
                         }
                     }
                 }
-                OutlinedButton(
-                    onClick = { showDatePicker = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Fecha: ${dateFormatter.format(Date(selectedDateMillis))}")
-                }
+                PastDateField(date = date, onDateChange = { date = it })
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
-                    onConfirm(amount, selectedAccount?.id, description.ifBlank { null }, selectedDateMillis)
+                    onConfirm(amount, selectedAccount?.id, description.ifBlank { null }, date.toZoneMillis())
                 },
                 enabled = isValid
             ) { Text(confirmLabel) }
