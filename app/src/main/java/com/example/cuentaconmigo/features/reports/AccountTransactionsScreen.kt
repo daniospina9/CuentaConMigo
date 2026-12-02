@@ -17,6 +17,7 @@ import com.example.cuentaconmigo.core.util.toCopString
 import com.example.cuentaconmigo.domain.model.Transaction
 import com.example.cuentaconmigo.domain.model.TransactionType
 import com.example.cuentaconmigo.features.debts.EditCreditCardTxDialog
+import com.example.cuentaconmigo.features.debts.LinkedDebtDialogs
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -38,6 +39,7 @@ fun AccountTransactionsScreen(
     val cardTxEdit by viewModel.cardTxEdit.collectAsState()
     val destinationAccounts by viewModel.destinationAccounts.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
+    val depositAccounts by viewModel.depositAccounts.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(errorMessage) {
@@ -46,6 +48,8 @@ fun AccountTransactionsScreen(
             viewModel.clearError()
         }
     }
+
+    LinkedDebtDialogs(viewModel.debtActions, depositAccounts)
 
     cardTxEdit?.let { edit ->
         EditCreditCardTxDialog(
@@ -112,10 +116,11 @@ fun AccountTransactionsScreen(
                         fromTcPurchase = fromTcPurchase,
                         fromSimpleDebt = fromSimpleDebt,
                         fromLoanGiven = fromLoanGiven,
-                        onEdit = when {
-                            fromExtract || fromSimpleDebt -> null
-                            fromTcPurchase -> ({ viewModel.requestCardTxEdit(tx) })
-                            else -> ({ onNavigateToEdit(tx) })
+                        onEdit = when (rowEditAction(fromExtract, fromTcPurchase, fromSimpleDebt)) {
+                            RowEditAction.NONE -> null
+                            RowEditAction.CARD_TX -> ({ viewModel.requestCardTxEdit(tx) })
+                            RowEditAction.DEBT_TX -> ({ viewModel.debtActions.requestEdit(tx.id) })
+                            RowEditAction.FORM -> ({ onNavigateToEdit(tx) })
                         },
                         onDelete = if (fromExtract) null else ({ viewModel.requestDelete(tx) })
                     )

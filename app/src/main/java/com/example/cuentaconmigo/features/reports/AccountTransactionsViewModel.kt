@@ -5,16 +5,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.cuentaconmigo.domain.model.AccountType
 import com.example.cuentaconmigo.domain.model.CreditCardTransaction
+import com.example.cuentaconmigo.domain.model.DepositAccount
 import com.example.cuentaconmigo.domain.model.DestinationAccount
 import com.example.cuentaconmigo.domain.model.SimpleDebtKind
 import com.example.cuentaconmigo.domain.model.Transaction
 import com.example.cuentaconmigo.domain.repository.CreditCardRepository
+import com.example.cuentaconmigo.domain.repository.DepositAccountRepository
 import com.example.cuentaconmigo.domain.repository.DestinationAccountRepository
 import com.example.cuentaconmigo.domain.repository.SimpleDebtRepository
 import com.example.cuentaconmigo.domain.repository.TransactionRepository
 import com.example.cuentaconmigo.domain.usecase.DeleteTransactionUseCase
 import com.example.cuentaconmigo.domain.usecase.credit_card.UpdateCreditCardTransactionUseCase
 import com.example.cuentaconmigo.domain.usecase.credit_card.monthlyEffectiveRate
+import com.example.cuentaconmigo.domain.usecase.simple_debt.GetDebtEditContextUseCase
+import com.example.cuentaconmigo.domain.usecase.simple_debt.UpdateSimpleDebtTransactionUseCase
+import com.example.cuentaconmigo.features.debts.LinkedDebtActions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -28,6 +33,9 @@ class AccountTransactionsViewModel @Inject constructor(
     private val simpleDebtRepository: SimpleDebtRepository,
     private val deleteTransactionUseCase: DeleteTransactionUseCase,
     private val updateCreditCardTransactionUseCase: UpdateCreditCardTransactionUseCase,
+    private val depositAccountRepository: DepositAccountRepository,
+    getDebtEditContextUseCase: GetDebtEditContextUseCase,
+    updateSimpleDebtTransactionUseCase: UpdateSimpleDebtTransactionUseCase,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -80,10 +88,19 @@ class AccountTransactionsViewModel @Inject constructor(
 
     fun confirmDelete() {
         val tx = pendingDelete ?: return
+        pendingDelete = null
+        _showDeleteConfirm.value = false
+        if (tx.id in simpleDebtLinkedIds.value) {
+            debtActions.guardDelete(tx.id) { deleteNow(tx) }
+        } else {
+            deleteNow(tx)
+        }
+    }
+
+    private fun deleteNow(tx: Transaction) {
         viewModelScope.launch {
-            deleteTransactionUseCase(tx)
-            pendingDelete = null
-            _showDeleteConfirm.value = false
+            runCatching { deleteTransactionUseCase(tx) }
+                .onFailure { _errorMessage.value = it.message ?: "No se pudo eliminar" }
         }
     }
 
@@ -104,6 +121,19 @@ class AccountTransactionsViewModel @Inject constructor(
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
     fun clearError() { _errorMessage.value = null }
+
+    // --- Edit / delete of loan and debt movements (same dialog as inside the debt) ---
+
+    val debtActions = LinkedDebtActions(
+        scope = viewModelScope,
+        getContext = getDebtEditContextUseCase,
+        updateDebtTx = updateSimpleDebtTransactionUseCase,
+        onError = { _errorMessage.value = it }
+    )
+
+    val depositAccounts: StateFlow<List<DepositAccount>> =
+        depositAccountRepository.getByUser(userId)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun requestCardTxEdit(tx: Transaction) {
         viewModelScope.launch {

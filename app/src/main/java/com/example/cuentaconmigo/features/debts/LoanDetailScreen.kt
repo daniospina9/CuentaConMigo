@@ -248,7 +248,7 @@ fun LoanDetailScreen(
     }
 
     txToEdit?.let { tx ->
-        EditLoanTxDialog(
+        EditSimpleDebtTxDialog(
             tx = tx,
             depositAccounts = depositAccounts,
             onConfirm = { updated ->
@@ -415,88 +415,6 @@ private fun LoanAmountDialog(
                 },
                 enabled = isValid
             ) { Text(confirmLabel) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun EditLoanTxDialog(
-    tx: SimpleDebtTransaction,
-    depositAccounts: List<DepositAccount>,
-    onConfirm: (SimpleDebtTransaction) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val initialAmount = remember(tx.id) {
-        val raw = tx.amount
-        val pesos = raw / 100
-        val centavos = raw % 100
-        if (centavos == 0L) pesos.toString()
-        else "$pesos,${centavos.toString().padStart(2, '0')}"
-    }
-    var amountTfv by remember(tx.id) { mutableStateOf(TextFieldValue(initialAmount)) }
-    val originalDate = remember(tx.id) {
-        Instant.ofEpochMilli(tx.date).atZone(ZoneId.systemDefault()).toLocalDate()
-    }
-    var date by remember(tx.id) { mutableStateOf(originalDate) }
-    var description by remember(tx.id) { mutableStateOf(tx.description ?: "") }
-    var depositAccountId by remember(tx.id) { mutableStateOf(tx.depositAccountId) }
-
-    val label = when (tx.type) {
-        SimpleDebtTransactionType.LOAN_GIVEN -> "Editar préstamo"
-        SimpleDebtTransactionType.COLLECTION -> "Editar cobro"
-        SimpleDebtTransactionType.INTEREST -> "Editar interés"
-        else -> "Editar movimiento"
-    }
-
-    val amount = amountTfv.text.parseToCentavos() ?: 0L
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(label) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = amountTfv,
-                    onValueChange = { new -> amountTfv = filterAmountInput(amountTfv, new) },
-                    label = { Text("Monto") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                PastDateField(date = date, onDateChange = { date = it })
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text("Descripción (opcional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (tx.type.hasDepositAccount()) {
-                    DepositAccountDropdown(
-                        accounts = depositAccounts,
-                        selectedId = depositAccountId,
-                        onSelected = { depositAccountId = it }
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onConfirm(
-                        tx.copy(
-                            amount = amount,
-                            // Keep the stored instant untouched unless the user picked another day.
-                            date = if (date == originalDate) tx.date else date.toZoneMillis(),
-                            description = description.ifBlank { null },
-                            depositAccountId = if (tx.type.hasDepositAccount()) depositAccountId else tx.depositAccountId
-                        )
-                    )
-                },
-                enabled = amount > 0
-            ) { Text("Guardar") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
     )

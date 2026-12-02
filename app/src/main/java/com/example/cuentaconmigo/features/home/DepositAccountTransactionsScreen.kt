@@ -16,6 +16,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.cuentaconmigo.core.util.toCopString
 import com.example.cuentaconmigo.domain.model.Transaction
 import com.example.cuentaconmigo.domain.model.TransactionType
+import com.example.cuentaconmigo.features.debts.LinkedDebtDialogs
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -30,6 +31,18 @@ fun DepositAccountTransactionsScreen(
     val items by viewModel.items.collectAsState()
     val showDeleteConfirm by viewModel.showDeleteConfirm.collectAsState()
     val formatter = remember { DateTimeFormatter.ofPattern("dd MMM yyyy", Locale("es", "CO")) }
+    val depositAccounts by viewModel.depositAccounts.collectAsState()
+    val errorMessage by viewModel.errorMessage.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(errorMessage) {
+        errorMessage?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearError()
+        }
+    }
+
+    LinkedDebtDialogs(viewModel.debtActions, depositAccounts)
 
     if (showDeleteConfirm) {
         AlertDialog(
@@ -49,6 +62,7 @@ fun DepositAccountTransactionsScreen(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(accountName) },
@@ -76,7 +90,11 @@ fun DepositAccountTransactionsScreen(
                     DepositTransactionListItem(
                         item = item,
                         formatter = formatter,
-                        onEdit = if (!item.isTransfer && !item.isLinkedToSimpleDebt) ({ onNavigateToEdit(item.transaction) }) else null,
+                        onEdit = when {
+                            item.isTransfer -> null
+                            item.isLinkedToSimpleDebt -> ({ viewModel.debtActions.requestEdit(item.transaction.id) })
+                            else -> ({ onNavigateToEdit(item.transaction) })
+                        },
                         onDelete = { viewModel.requestDelete(item) }
                     )
                     HorizontalDivider()
