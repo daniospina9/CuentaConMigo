@@ -30,7 +30,9 @@ import com.example.cuentaconmigo.domain.model.DepositAccount
 import com.example.cuentaconmigo.domain.model.SimpleDebtTransaction
 import com.example.cuentaconmigo.domain.model.SimpleDebtTransactionType
 import java.text.SimpleDateFormat
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 
@@ -398,6 +400,10 @@ private fun EditSimpleDebtTxDialog(
         else "$pesos,${centavos.toString().padStart(2, '0')}"
     }
     var amountTfv by remember(tx.id) { mutableStateOf(TextFieldValue(initialAmount)) }
+    val originalDate = remember(tx.id) {
+        Instant.ofEpochMilli(tx.date).atZone(ZoneId.systemDefault()).toLocalDate()
+    }
+    var date by remember(tx.id) { mutableStateOf(originalDate) }
     var description by remember(tx.id) { mutableStateOf(tx.description ?: "") }
 
     val label = when (tx.type) {
@@ -422,6 +428,7 @@ private fun EditSimpleDebtTxDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                PastDateField(date = date, onDateChange = { date = it })
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
@@ -434,7 +441,14 @@ private fun EditSimpleDebtTxDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    onConfirm(tx.copy(amount = amount, description = description.ifBlank { null }))
+                    onConfirm(
+                        tx.copy(
+                            amount = amount,
+                            // Keep the stored instant untouched unless the user picked another day.
+                            date = if (date == originalDate) tx.date else date.toZoneMillis(),
+                            description = description.ifBlank { null }
+                        )
+                    )
                 },
                 enabled = amount > 0
             ) { Text("Guardar") }
