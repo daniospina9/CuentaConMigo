@@ -22,7 +22,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.cuentaconmigo.core.ui.PastDateField
 import com.example.cuentaconmigo.core.util.filterAmountInput
+import com.example.cuentaconmigo.core.util.toZoneMillis
 import com.example.cuentaconmigo.core.util.parseNonNegativeDecimal
 import com.example.cuentaconmigo.core.util.parseToCentavos
 import com.example.cuentaconmigo.core.util.toAmountInputString
@@ -38,6 +40,7 @@ import com.example.cuentaconmigo.domain.model.DepositAccount
 import com.example.cuentaconmigo.domain.model.DestinationAccount
 import com.example.cuentaconmigo.domain.model.ExtractReconciliation
 import java.text.SimpleDateFormat
+import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
 
@@ -568,6 +571,7 @@ private fun RegisterPurchaseDialog(
     var menuExpanded by remember { mutableStateOf(false) }
     var subMenuExpanded by remember { mutableStateOf(false) }
     var cuotasStr by remember { mutableStateOf("1") }
+    var purchaseDate by remember { mutableStateOf(LocalDate.now()) }
 
     // Reset sub-account selection when sub-account list changes (new parent picked)
     LaunchedEffect(subAccounts) { selectedSubAccount = null }
@@ -601,6 +605,11 @@ private fun RegisterPurchaseDialog(
                     label = { Text("Número de cuotas (1 = de contado)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                PastDateField(
+                    date = purchaseDate,
+                    onDateChange = { purchaseDate = it },
                     modifier = Modifier.fillMaxWidth()
                 )
                 val cuotas = cuotasStr.toIntOrNull() ?: 1
@@ -702,7 +711,7 @@ private fun RegisterPurchaseDialog(
                         amount,
                         description.ifBlank { null },
                         effectiveDestId,
-                        System.currentTimeMillis(),
+                        purchaseDate.toZoneMillis(),
                         cuotas
                     )
                 },

@@ -3,6 +3,7 @@ package com.example.cuentaconmigo.features.transactions.transfer
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.cuentaconmigo.core.util.clampToToday
 import com.example.cuentaconmigo.core.util.parseToCentavos
 import com.example.cuentaconmigo.domain.model.DepositAccount
 import com.example.cuentaconmigo.domain.usecase.GetDepositAccountsUseCase
@@ -18,6 +19,7 @@ data class TransferState(
     val fromAccount: DepositAccount? = null,
     val toAccount: DepositAccount? = null,
     val amountText: String = "",
+    val date: LocalDate = LocalDate.now(),
     val description: String = "",
     val fromError: Boolean = false,
     val toError: Boolean = false,
@@ -56,6 +58,9 @@ class TransferViewModel @Inject constructor(
     fun setAmount(text: String) =
         _state.update { it.copy(amountText = text, amountError = false) }
 
+    fun setDate(date: LocalDate) =
+        _state.update { it.copy(date = date.clampToToday()) }
+
     fun setDescription(text: String) =
         _state.update { it.copy(description = text) }
 
@@ -87,7 +92,7 @@ class TransferViewModel @Inject constructor(
                     fromAccountId = s.fromAccount!!.id,
                     toAccountId = s.toAccount!!.id,
                     amount = amount,
-                    date = LocalDate.now(),
+                    date = s.date.clampToToday(),
                     description = s.description.ifBlank { null }
                 )
             }

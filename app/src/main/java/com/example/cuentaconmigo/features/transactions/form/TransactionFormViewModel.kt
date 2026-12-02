@@ -19,6 +19,7 @@ import com.example.cuentaconmigo.domain.usecase.UpdateTransactionUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import com.example.cuentaconmigo.core.util.clampToToday
 import java.time.LocalDate
 import javax.inject.Inject
 
@@ -156,7 +157,7 @@ class TransactionFormViewModel @Inject constructor(
         _state.update { it.copy(selectedSubAccount = account, subAccountError = false) }
 
     fun setAmount(text: String) = _state.update { it.copy(amountText = text, amountError = false) }
-    fun setDate(date: LocalDate) = _state.update { it.copy(date = date) }
+    fun setDate(date: LocalDate) = _state.update { it.copy(date = date.clampToToday()) }
     fun setDescription(text: String) = _state.update { it.copy(description = text) }
 
     fun submit() {

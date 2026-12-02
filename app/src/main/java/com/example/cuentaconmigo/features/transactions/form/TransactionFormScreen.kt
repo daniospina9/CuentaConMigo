@@ -12,6 +12,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.cuentaconmigo.core.ui.PastDateField
 import com.example.cuentaconmigo.core.util.filterAmountInput
 import com.example.cuentaconmigo.domain.model.AccountType
 import com.example.cuentaconmigo.domain.model.DepositAccount
@@ -138,6 +139,12 @@ fun TransactionFormScreen(
                 label = { Text("Descripción (opcional)") },
                 modifier = Modifier.fillMaxWidth(),
                 maxLines = 2
+            )
+
+            PastDateField(
+                date = state.date,
+                onDateChange = { viewModel.setDate(it) },
+                modifier = Modifier.fillMaxWidth()
             )
 
             Spacer(Modifier.height(8.dp))

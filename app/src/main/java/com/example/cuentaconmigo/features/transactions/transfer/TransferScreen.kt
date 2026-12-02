@@ -14,6 +14,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.cuentaconmigo.core.ui.PastDateField
 import com.example.cuentaconmigo.core.util.filterAmountInput
 import com.example.cuentaconmigo.domain.model.DepositAccount
 
@@ -87,6 +88,12 @@ fun TransferScreen(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
+            )
+
+            PastDateField(
+                date = state.date,
+                onDateChange = { viewModel.setDate(it) },
+                modifier = Modifier.fillMaxWidth()
             )
 
             OutlinedTextField(

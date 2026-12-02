@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.cuentaconmigo.domain.repository.TransactionParserRepository
 import com.example.cuentaconmigo.core.util.AudioPlayer
+import com.example.cuentaconmigo.core.util.clampToToday
 import com.example.cuentaconmigo.core.voice.RecognitionResult
 import com.example.cuentaconmigo.core.voice.SpeechRecognizerManager
 import com.example.cuentaconmigo.domain.model.DepositAccount
@@ -55,6 +56,9 @@ class VoiceInputViewModel @Inject constructor(
     private val _voiceState = MutableStateFlow<VoiceState>(VoiceState.Idle)
     val voiceState: StateFlow<VoiceState> = _voiceState.asStateFlow()
 
+    private val _date = MutableStateFlow(LocalDate.now())
+    val date: StateFlow<LocalDate> = _date.asStateFlow()
+
     private val depositAccounts = MutableStateFlow<List<DepositAccount>>(emptyList())
     private val destinationAccounts = MutableStateFlow<List<DestinationAccount>>(emptyList())
 
@@ -67,7 +71,12 @@ class VoiceInputViewModel @Inject constructor(
         }
     }
 
+    fun setDate(date: LocalDate) {
+        _date.value = date.clampToToday()
+    }
+
     fun startListening(partial: ParsedTransaction? = null) {
+        if (partial == null) _date.value = LocalDate.now()
         _voiceState.value = VoiceState.Listening
         // SpeechRecognizer must be collected on the main thread
         viewModelScope.launch(Dispatchers.Main) {
@@ -149,7 +158,7 @@ class VoiceInputViewModel @Inject constructor(
                         fromAccountId = fromAccount.id,
                         toAccountId   = toAccount.id,
                         amount        = parsed.amount!!,
-                        date          = LocalDate.now(),
+                        date          = _date.value.clampToToday(),
                         description   = parsed.description
                     )
                 }
@@ -178,7 +187,7 @@ class VoiceInputViewModel @Inject constructor(
                         destinationAccountId = destinationAccount?.id,
                         type = parsed.type!!,
                         amount = parsed.amount!!,
-                        date = LocalDate.now(),
+                        date = _date.value.clampToToday(),
                         description = parsed.description
                     )
                 )
@@ -188,5 +197,8 @@ class VoiceInputViewModel @Inject constructor(
         }
     }
 
-    fun reset() { _voiceState.value = VoiceState.Idle }
+    fun reset() {
+        _date.value = LocalDate.now()
+        _voiceState.value = VoiceState.Idle
+    }
 }

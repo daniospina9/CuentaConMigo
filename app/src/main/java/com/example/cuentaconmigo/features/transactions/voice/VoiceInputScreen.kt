@@ -15,7 +15,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.cuentaconmigo.core.ui.PastDateField
 import com.example.cuentaconmigo.core.util.toCopString
+import java.time.LocalDate
 import com.example.cuentaconmigo.domain.model.ParsedTransaction
 import com.example.cuentaconmigo.domain.model.TransactionType
 
@@ -27,6 +29,7 @@ fun VoiceInputScreen(
     viewModel: VoiceInputViewModel = hiltViewModel()
 ) {
     val state by viewModel.voiceState.collectAsState()
+    val date by viewModel.date.collectAsState()
     val context = LocalContext.current
 
     var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -77,6 +80,8 @@ fun VoiceInputScreen(
 
                 is VoiceState.ConfirmPending -> ConfirmContent(
                     parsed = s.parsed,
+                    date = date,
+                    onDateChange = { viewModel.setDate(it) },
                     onConfirm = { viewModel.confirmTransaction(s.parsed) },
                     onCancel = { viewModel.reset() }
                 )
@@ -126,7 +131,13 @@ private fun ListeningContent() {
 }
 
 @Composable
-private fun ConfirmContent(parsed: ParsedTransaction, onConfirm: () -> Unit, onCancel: () -> Unit) {
+private fun ConfirmContent(
+    parsed: ParsedTransaction,
+    date: LocalDate,
+    onDateChange: (LocalDate) -> Unit,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit
+) {
     Card {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val typeLabel = when (parsed.type) {
@@ -148,6 +159,7 @@ private fun ConfirmContent(parsed: ParsedTransaction, onConfirm: () -> Unit, onC
 
             ConfirmRow("Monto", parsed.amount?.toCopString() ?: "-")
             parsed.description?.let { ConfirmRow("Descripción", it) }
+            PastDateField(date = date, onDateChange = onDateChange, modifier = Modifier.fillMaxWidth())
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text("Cancelar") }
