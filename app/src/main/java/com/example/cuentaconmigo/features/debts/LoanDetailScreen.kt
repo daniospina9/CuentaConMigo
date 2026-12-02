@@ -29,6 +29,9 @@ import com.example.cuentaconmigo.core.util.toZoneMillis
 import com.example.cuentaconmigo.domain.model.DepositAccount
 import com.example.cuentaconmigo.domain.model.SimpleDebtTransaction
 import com.example.cuentaconmigo.domain.model.SimpleDebtTransactionType
+import com.example.cuentaconmigo.domain.usecase.simple_debt.hasDepositAccount
+import com.example.cuentaconmigo.domain.usecase.simple_debt.projectBalanceAfterDelete
+import com.example.cuentaconmigo.domain.usecase.simple_debt.projectBalanceAfterEdit
 import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.LocalDate
@@ -53,6 +56,8 @@ fun LoanDetailScreen(
     var showInterestDialog by remember { mutableStateOf(false) }
     var txToDelete by remember { mutableStateOf<SimpleDebtTransaction?>(null) }
     var txToEdit by remember { mutableStateOf<SimpleDebtTransaction?>(null) }
+    var pendingEdit by remember { mutableStateOf<SimpleDebtTransaction?>(null) }
+    var pendingDelete by remember { mutableStateOf<SimpleDebtTransaction?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(errorMessage) {
@@ -228,7 +233,11 @@ fun LoanDetailScreen(
             text = { Text("¿Eliminar este movimiento de ${tx.amount.toCopString()}? Esta acción no se puede deshacer.") },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.deleteTx(tx)
+                    if (projectBalanceAfterDelete(currentBalance, tx) < 0) {
+                        pendingDelete = tx
+                    } else {
+                        viewModel.deleteTx(tx)
+                    }
                     txToDelete = null
                 }) { Text("Eliminar", color = MaterialTheme.colorScheme.error) }
             },
@@ -241,11 +250,41 @@ fun LoanDetailScreen(
     txToEdit?.let { tx ->
         EditLoanTxDialog(
             tx = tx,
+            depositAccounts = depositAccounts,
             onConfirm = { updated ->
-                viewModel.updateTx(updated)
+                if (projectBalanceAfterEdit(currentBalance, tx, updated) < 0) {
+                    pendingEdit = updated
+                } else {
+                    viewModel.updateTx(updated)
+                }
                 txToEdit = null
             },
             onDismiss = { txToEdit = null }
+        )
+    }
+
+    pendingEdit?.let { updated ->
+        val original = transactions.firstOrNull { it.id == updated.id } ?: updated
+        NegativeBalanceDialog(
+            projectedBalance = projectBalanceAfterEdit(currentBalance, original, updated),
+            confirmLabel = "Guardar de todos modos",
+            onConfirm = {
+                viewModel.updateTx(updated)
+                pendingEdit = null
+            },
+            onDismiss = { pendingEdit = null }
+        )
+    }
+
+    pendingDelete?.let { tx ->
+        NegativeBalanceDialog(
+            projectedBalance = projectBalanceAfterDelete(currentBalance, tx),
+            confirmLabel = "Eliminar de todos modos",
+            onConfirm = {
+                viewModel.deleteTx(tx)
+                pendingDelete = null
+            },
+            onDismiss = { pendingDelete = null }
         )
     }
 }
@@ -385,6 +424,7 @@ private fun LoanAmountDialog(
 @Composable
 private fun EditLoanTxDialog(
     tx: SimpleDebtTransaction,
+    depositAccounts: List<DepositAccount>,
     onConfirm: (SimpleDebtTransaction) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -401,6 +441,7 @@ private fun EditLoanTxDialog(
     }
     var date by remember(tx.id) { mutableStateOf(originalDate) }
     var description by remember(tx.id) { mutableStateOf(tx.description ?: "") }
+    var depositAccountId by remember(tx.id) { mutableStateOf(tx.depositAccountId) }
 
     val label = when (tx.type) {
         SimpleDebtTransactionType.LOAN_GIVEN -> "Editar préstamo"
@@ -432,6 +473,13 @@ private fun EditLoanTxDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (tx.type.hasDepositAccount()) {
+                    DepositAccountDropdown(
+                        accounts = depositAccounts,
+                        selectedId = depositAccountId,
+                        onSelected = { depositAccountId = it }
+                    )
+                }
             }
         },
         confirmButton = {
@@ -442,7 +490,8 @@ private fun EditLoanTxDialog(
                             amount = amount,
                             // Keep the stored instant untouched unless the user picked another day.
                             date = if (date == originalDate) tx.date else date.toZoneMillis(),
-                            description = description.ifBlank { null }
+                            description = description.ifBlank { null },
+                            depositAccountId = if (tx.type.hasDepositAccount()) depositAccountId else tx.depositAccountId
                         )
                     )
                 },

@@ -110,13 +110,29 @@ class UpdateSimpleDebtTransactionUseCaseTest {
     }
 
     @Test
-    fun `deposit account and destination are left untouched`() {
+    fun `deposit account is synced and destination is left untouched`() {
         txRepo.stored[50] = linked
         run(debtTx().copy(depositAccountId = 99, description = "x"))
         val result = txRepo.stored[50]!!
-        assertEquals(2L, result.depositAccountId)
+        assertEquals(99L, result.depositAccountId)
         assertEquals(10L, result.destinationAccountId)
         assertEquals(linked.type, result.type)
+    }
+
+    @Test
+    fun `interest never touches the linked deposit account`() {
+        txRepo.stored[50] = linked.copy(depositAccountId = 2)
+        run(debtTx(SimpleDebtTransactionType.INTEREST).copy(depositAccountId = 99, amount = 7_00L))
+        val result = txRepo.stored[50]!!
+        assertEquals(2L, result.depositAccountId)
+        assertEquals(7_00L, result.amount)
+    }
+
+    @Test
+    fun `null deposit on a deposit-bearing type keeps the linked deposit account`() {
+        txRepo.stored[50] = linked.copy(depositAccountId = 2)
+        run(debtTx(SimpleDebtTransactionType.PAYMENT).copy(depositAccountId = null))
+        assertEquals(2L, txRepo.stored[50]!!.depositAccountId)
     }
 
     // ---- blank description falls back to the same text used on creation ----

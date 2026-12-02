@@ -13,7 +13,8 @@ import javax.inject.Inject
 
 /**
  * Updates a loan / simple debt movement and keeps its linked general Transaction in sync
- * (amount, day and description). Deposit account and destination are not touched.
+ * (amount, day, description and, for types that have one, deposit account).
+ * Destination is not touched.
  * A blank description falls back to the same text used when the movement was registered.
  */
 class UpdateSimpleDebtTransactionUseCase @Inject constructor(
@@ -34,7 +35,12 @@ class UpdateSimpleDebtTransactionUseCase @Inject constructor(
                     linked.copy(
                         amount = tx.amount,
                         date = Instant.ofEpochMilli(tx.date).atZone(ZoneId.systemDefault()).toLocalDate(),
-                        description = effectiveDescription ?: linked.description
+                        description = effectiveDescription ?: linked.description,
+                        depositAccountId = if (tx.type.hasDepositAccount()) {
+                            tx.depositAccountId ?: linked.depositAccountId
+                        } else {
+                            linked.depositAccountId
+                        }
                     )
                 )
             }
