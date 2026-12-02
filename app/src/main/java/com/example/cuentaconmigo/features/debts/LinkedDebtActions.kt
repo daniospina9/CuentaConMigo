@@ -6,11 +6,11 @@ import androidx.compose.runtime.getValue
 import com.example.cuentaconmigo.domain.model.DepositAccount
 import com.example.cuentaconmigo.domain.model.SimpleDebtTransaction
 import com.example.cuentaconmigo.domain.usecase.simple_debt.DebtEditContext
-import com.example.cuentaconmigo.domain.usecase.simple_debt.GetDebtEditContextUseCase
-import com.example.cuentaconmigo.domain.usecase.simple_debt.UpdateSimpleDebtTransactionUseCase
 import com.example.cuentaconmigo.domain.usecase.simple_debt.projectBalanceAfterDelete
 import com.example.cuentaconmigo.domain.usecase.simple_debt.projectBalanceAfterEdit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,8 +23,8 @@ import kotlinx.coroutines.launch
  */
 class LinkedDebtActions(
     private val scope: CoroutineScope,
-    private val getContext: GetDebtEditContextUseCase,
-    private val updateDebtTx: UpdateSimpleDebtTransactionUseCase,
+    private val getContext: suspend (linkedTransactionId: Long) -> DebtEditContext?,
+    private val updateDebtTx: suspend (SimpleDebtTransaction) -> Unit,
     private val onError: (String) -> Unit
 ) {
     data class NegativeEdit(val updated: SimpleDebtTransaction, val projectedBalance: Long)
@@ -39,14 +39,22 @@ class LinkedDebtActions(
     val negativeDeleteBalance: StateFlow<Long?> = _negativeDeleteBalance.asStateFlow()
     private var proceedDelete: (() -> Unit)? = null
 
+    // One in-flight load per operation: a new request cancels the previous one (latest tap wins).
+    private var editJob: Job? = null
+    private var deleteJob: Job? = null
+
     fun requestEdit(linkedTransactionId: Long) {
-        scope.launch {
+        editJob?.cancel()
+        editJob = scope.launch {
             runCatching { getContext(linkedTransactionId) }
                 .onSuccess { ctx ->
                     if (ctx == null) onError("Este movimiento no se puede editar desde aquí")
                     else _editing.value = ctx
                 }
-                .onFailure { onError(it.message ?: "No se pudo abrir el movimiento") }
+                .onFailure {
+                    if (it is CancellationException) throw it
+                    onError(it.message ?: "No se pudo abrir el movimiento")
+                }
         }
     }
 
@@ -76,8 +84,17 @@ class LinkedDebtActions(
 
     /** Runs [proceed] right away, or after the user accepts the negative-balance warning. */
     fun guardDelete(linkedTransactionId: Long, proceed: () -> Unit) {
-        scope.launch {
-            val ctx = runCatching { getContext(linkedTransactionId) }.getOrNull()
+        deleteJob?.cancel()
+        deleteJob = scope.launch {
+            // A null context means "not debt-linked" (delete as usual); a load error fails closed.
+            val ctx = try {
+                getContext(linkedTransactionId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onError(e.message ?: "No se pudo verificar el saldo de la deuda")
+                return@launch
+            }
             val projected = ctx?.let { projectBalanceAfterDelete(it.currentBalance, it.tx) }
             if (projected != null && projected < 0) {
                 proceedDelete = proceed

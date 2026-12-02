@@ -69,8 +69,8 @@ class DepositAccountTransactionsViewModel @Inject constructor(
 
     val debtActions = LinkedDebtActions(
         scope = viewModelScope,
-        getContext = getDebtEditContextUseCase,
-        updateDebtTx = updateSimpleDebtTransactionUseCase,
+        getContext = { getDebtEditContextUseCase(it) },
+        updateDebtTx = { updateSimpleDebtTransactionUseCase(it) },
         onError = { _errorMessage.value = it }
     )
 
@@ -106,15 +106,17 @@ class DepositAccountTransactionsViewModel @Inject constructor(
 
     private fun deleteNow(item: DepositTransactionItem) {
         viewModelScope.launch {
-            val groupId = item.transaction.transferGroupId
-            if (item.isTransfer && groupId != null) {
-                transactionRepository.deleteTransfer(groupId)
-                investmentFluctuationRepository.deleteByWithdrawalGroupId(groupId)
-                assetOperationRepository.deleteByWithdrawalGroupId(groupId)
-                savingsMovementRepository.deleteByGroupId(groupId)
-            } else {
-                deleteTransactionUseCase(item.transaction)
-            }
+            runCatching {
+                val groupId = item.transaction.transferGroupId
+                if (item.isTransfer && groupId != null) {
+                    transactionRepository.deleteTransfer(groupId)
+                    investmentFluctuationRepository.deleteByWithdrawalGroupId(groupId)
+                    assetOperationRepository.deleteByWithdrawalGroupId(groupId)
+                    savingsMovementRepository.deleteByGroupId(groupId)
+                } else {
+                    deleteTransactionUseCase(item.transaction)
+                }
+            }.onFailure { _errorMessage.value = it.message ?: "No se pudo eliminar" }
         }
     }
 }

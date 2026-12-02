@@ -126,8 +126,8 @@ class AccountTransactionsViewModel @Inject constructor(
 
     val debtActions = LinkedDebtActions(
         scope = viewModelScope,
-        getContext = getDebtEditContextUseCase,
-        updateDebtTx = updateSimpleDebtTransactionUseCase,
+        getContext = { getDebtEditContextUseCase(it) },
+        updateDebtTx = { updateSimpleDebtTransactionUseCase(it) },
         onError = { _errorMessage.value = it }
     )
 
