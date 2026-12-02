@@ -11,13 +11,17 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import com.example.cuentaconmigo.core.ui.PastDateField
 import com.example.cuentaconmigo.core.util.filterAmountInput
 import com.example.cuentaconmigo.core.util.parseToCentavos
 import com.example.cuentaconmigo.core.util.toCopString
+import com.example.cuentaconmigo.core.util.toZoneMillis
 import com.example.cuentaconmigo.domain.model.CreditCardTransaction
 import com.example.cuentaconmigo.domain.model.CreditCardTransactionType
 import com.example.cuentaconmigo.domain.model.DepositAccount
 import com.example.cuentaconmigo.domain.model.DestinationAccount
+import java.time.Instant
+import java.time.ZoneId
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -35,6 +39,10 @@ internal fun EditCreditCardTxDialog(
     var amountTfv by remember(tx.id) {
         mutableStateOf(TextFieldValue(initialAmountText, TextRange(initialAmountText.length)))
     }
+    val originalDate = remember(tx.id) {
+        Instant.ofEpochMilli(tx.date).atZone(ZoneId.systemDefault()).toLocalDate()
+    }
+    var date by remember(tx.id) { mutableStateOf(originalDate) }
     var description by remember(tx.id) { mutableStateOf(tx.description ?: "") }
     var cuotasStr by remember(tx.id) { mutableStateOf(tx.installments.toString()) }
     var selectedDestAccount by remember(tx.id, destinationAccounts) {
@@ -60,6 +68,8 @@ internal fun EditCreditCardTxDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                PastDateField(date = date, onDateChange = { date = it })
 
                 when (tx.type) {
                     CreditCardTransactionType.PURCHASE -> {
@@ -144,6 +154,8 @@ internal fun EditCreditCardTxDialog(
                     onConfirm(
                         tx.copy(
                             amount = newAmount,
+                            // Keep the stored instant untouched unless the user picked another day.
+                            date = if (date == originalDate) tx.date else date.toZoneMillis(),
                             description = description.ifBlank { null },
                             installments = newCuotas,
                             destinationAccountId = selectedDestAccount?.id

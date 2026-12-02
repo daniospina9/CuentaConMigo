@@ -3,6 +3,8 @@ package com.example.cuentaconmigo.domain.usecase.credit_card
 import com.example.cuentaconmigo.domain.model.CreditCardTransaction
 import com.example.cuentaconmigo.domain.repository.CreditCardRepository
 import com.example.cuentaconmigo.domain.repository.TransactionRepository
+import java.time.Instant
+import java.time.ZoneId
 import javax.inject.Inject
 
 class UpdateCreditCardTransactionUseCase @Inject constructor(
@@ -17,6 +19,7 @@ class UpdateCreditCardTransactionUseCase @Inject constructor(
                 transactionRepository.update(
                     linked.copy(
                         amount = tx.amount,
+                        date = Instant.ofEpochMilli(tx.date).atZone(ZoneId.systemDefault()).toLocalDate(),
                         description = linkedExpenseDescription(tx, linked.description),
                         destinationAccountId = tx.destinationAccountId ?: linked.destinationAccountId
                     )

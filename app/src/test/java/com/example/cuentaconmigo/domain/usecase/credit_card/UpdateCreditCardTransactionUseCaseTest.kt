@@ -16,6 +16,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
+import java.time.ZoneId
 
 class UpdateCreditCardTransactionUseCaseTest {
 
@@ -85,6 +86,34 @@ class UpdateCreditCardTransactionUseCaseTest {
         assertTrue(txRepo.updated.isEmpty())
     }
 
+    // ---- date mirroring ----
+
+    private fun millisOf(date: LocalDate) =
+        date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    @Test
+    fun `date is mirrored to the linked transaction`() {
+        txRepo.stored[50] = linkedExpense
+        run(cardTx().copy(date = millisOf(LocalDate.of(2026, 3, 10))))
+        assertEquals(LocalDate.of(2026, 3, 10), txRepo.stored[50]!!.date)
+    }
+
+    @Test
+    fun `date uses the system zone day, not UTC`() {
+        txRepo.stored[50] = linkedExpense
+        val lateEvening = LocalDate.of(2026, 3, 10).atTime(23, 30)
+            .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        run(cardTx().copy(date = lateEvening))
+        assertEquals(LocalDate.of(2026, 3, 10), txRepo.stored[50]!!.date)
+    }
+
+    @Test
+    fun `payment date is mirrored to the linked transaction`() {
+        txRepo.stored[50] = linkedExpense
+        run(cardTx(CreditCardTransactionType.PAYMENT).copy(date = millisOf(LocalDate.of(2026, 2, 1))))
+        assertEquals(LocalDate.of(2026, 2, 1), txRepo.stored[50]!!.date)
+    }
+
     // ---- description mirroring ----
 
     @Test
@@ -128,7 +157,6 @@ class UpdateCreditCardTransactionUseCaseTest {
         txRepo.stored[50] = linkedExpense
         run(cardTx().copy(description = "New"))
         val result = txRepo.stored[50]!!
-        assertEquals(linkedExpense.date, result.date)
         assertEquals(linkedExpense.type, result.type)
         assertEquals(linkedExpense.userId, result.userId)
     }
