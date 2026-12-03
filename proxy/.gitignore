@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Local secrets (never commit): the OpenRouter key for `wrangler dev` lives here
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+
+# Wrangler local state and build output
+.wrangler/
+dist/
+
+# Logs, caches and tooling output
+*.log
+coverage/
+*.tsbuildinfo
+*.tgz
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
