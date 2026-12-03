@@ -1,6 +1,17 @@
 import { describe, it, expect } from "vitest";
 import { handleRequest, MAX_BODY_BYTES, type Deps } from "../src/http";
+import { UpstreamError, UpstreamRateLimitError } from "../src/openrouter";
+import type { ParsedTransaction } from "../src/transaction";
 import type { ParseRequest } from "../src/validation";
+
+const parsed: ParsedTransaction = {
+	type: "EXPENSE",
+	depositAccount: null,
+	toDepositAccount: null,
+	destinationAccount: null,
+	amount: 20000,
+	description: null,
+};
 
 const validBody = {
 	transcript: "gasté veinte mil en almuerzo",
@@ -22,7 +33,7 @@ const fakeDeps = (overrides: Partial<Deps> = {}): Deps & { calls: ParseRequest[]
 		calls,
 		parseTransaction: async (req) => {
 			calls.push(req);
-			return { type: "EXPENSE", amount: 20000 };
+			return parsed;
 		},
 		...overrides,
 	};
@@ -37,7 +48,7 @@ describe("handleRequest", () => {
 
 		expect(response.status).toBe(200);
 		expect(response.headers.get("Content-Type")).toContain("application/json");
-		expect(await response.json()).toEqual({ type: "EXPENSE", amount: 20000 });
+		expect(await response.json()).toEqual(parsed);
 		expect(deps.calls).toEqual([validBody]);
 	});
 
@@ -144,5 +155,31 @@ describe("handleRequest", () => {
 		expect(response.status).toBe(500);
 		expect(text).toContain("INTERNAL_ERROR");
 		expect(text).not.toContain("secret internal detail");
+	});
+
+	it("maps an upstream rate limit to 429 RATE_LIMITED", async () => {
+		const deps = fakeDeps({
+			parseTransaction: async () => {
+				throw new UpstreamRateLimitError("throttled");
+			},
+		});
+		const response = await handleRequest(parseRequest(JSON.stringify(validBody)), deps);
+
+		expect(response.status).toBe(429);
+		expect(await errorCode(response)).toBe("RATE_LIMITED");
+	});
+
+	it("maps an upstream failure to 502 UPSTREAM_ERROR without leaking details", async () => {
+		const deps = fakeDeps({
+			parseTransaction: async () => {
+				throw new UpstreamError("provider detail");
+			},
+		});
+		const response = await handleRequest(parseRequest(JSON.stringify(validBody)), deps);
+		const text = await response.text();
+
+		expect(response.status).toBe(502);
+		expect(text).toContain("UPSTREAM_ERROR");
+		expect(text).not.toContain("provider detail");
 	});
 });

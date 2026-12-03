@@ -2,6 +2,9 @@
 	"name": "cuentaconmigo-proxy",
 	"main": "src/index.ts",
 	"compatibility_date": "2026-12-01",
+	"vars": {
+		"OPENROUTER_MODEL": "qwen/qwen3.5-flash-02-23",
+	},
 	"observability": {
 		"enabled": true,
 	},

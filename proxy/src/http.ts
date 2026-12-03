@@ -4,13 +4,15 @@
  * The transaction parser is injected (Deps) so this layer can be tested
  * without calling the AI provider.
  */
+import { UpstreamError, UpstreamRateLimitError } from "./openrouter";
+import type { ParsedTransaction } from "./transaction";
 import { validateParseRequest, type ParseRequest } from "./validation";
 
 /** Generous upper bound for a valid body: 500-char transcript + 100 account names. */
 export const MAX_BODY_BYTES = 32 * 1024;
 
 export interface Deps {
-	parseTransaction(request: ParseRequest): Promise<unknown>;
+	parseTransaction(request: ParseRequest): Promise<ParsedTransaction>;
 }
 
 export type ErrorCode =
@@ -20,6 +22,8 @@ export type ErrorCode =
 	| "PAYLOAD_TOO_LARGE"
 	| "INVALID_JSON"
 	| "INVALID_REQUEST"
+	| "RATE_LIMITED"
+	| "UPSTREAM_ERROR"
 	| "INTERNAL_ERROR";
 
 export function jsonResponse(body: unknown, status = 200, headers: HeadersInit = {}): Response {
@@ -75,6 +79,14 @@ export async function handleRequest(request: Request, deps: Deps): Promise<Respo
 	} catch (e) {
 		// Any unexpected failure (aborted body, parser error...) still honours the JSON
 		// error contract. The real cause goes to the Cloudflare logs, never to the client.
+		if (e instanceof UpstreamRateLimitError) {
+			console.error("Upstream rate limited", e.message);
+			return errorResponse(429, "RATE_LIMITED", "Too many requests, try again later");
+		}
+		if (e instanceof UpstreamError) {
+			console.error("Upstream error", e.message);
+			return errorResponse(502, "UPSTREAM_ERROR", "AI provider failed");
+		}
 		console.error("Unhandled error", e);
 		return errorResponse(500, "INTERNAL_ERROR", "Unexpected error");
 	}

@@ -4,15 +4,10 @@
  *
  * Contract: POST /parse (see src/validation.ts for the request body).
  */
-import { handleRequest, type Deps } from "./http";
-
-const deps: Deps = {
-	// TEMPORARY: echoes the validated request until the OpenRouter client is added.
-	parseTransaction: async (request) => ({ echo: request }),
-};
+import { handle } from "./app";
 
 export default {
-	async fetch(request): Promise<Response> {
-		return handleRequest(request, deps);
+	async fetch(request, env): Promise<Response> {
+		return handle(request, env);
 	},
 } satisfies ExportedHandler<Env>;
