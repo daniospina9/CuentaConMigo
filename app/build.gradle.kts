@@ -42,15 +42,12 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
+        // Default is the author's public Worker; override AI_PROXY_URL in local.properties
+        // to use your own deployment of proxy/.
         buildConfigField(
             "String",
-            "OPENROUTER_API_KEY",
-            "\"${localProps.getProperty("OPENROUTER_API_KEY", "")}\""
-        )
-        buildConfigField(
-            "String",
-            "OPENROUTER_MODEL",
-            "\"${localProps.getProperty("OPENROUTER_MODEL", "qwen/qwen3.5-flash-02-23")}\""
+            "AI_PROXY_URL",
+            "\"${localProps.getProperty("AI_PROXY_URL", "https://cuentaconmigo-proxy.daniospina9.workers.dev").trimEnd('/')}\""
         )
         // URL del manifiesto de versión remota. Queda horneada en cada APK publicado:
         // cambiarla rompe la compatibilidad con builds ya distribuidas, así que no se
@@ -132,7 +129,7 @@ dependencies {
     ksp(libs.hilt.compiler)
     implementation(libs.hilt.navigation.compose)
 
-    // OpenRouter (OkHttp)
+    // HTTP client (AI proxy, update check)
     implementation(libs.okhttp)
 
     testImplementation(libs.junit)

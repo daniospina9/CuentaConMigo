@@ -1,7 +1,7 @@
 package com.example.cuentaconmigo.core.di
 
 import com.example.cuentaconmigo.BuildConfig
-import com.example.cuentaconmigo.core.network.OpenRouterTransactionParser
+import com.example.cuentaconmigo.core.network.ProxyTransactionParser
 import com.example.cuentaconmigo.domain.repository.TransactionParserRepository
 import dagger.Binds
 import dagger.Module
@@ -20,7 +20,7 @@ abstract class NetworkModule {
     @Binds
     @Singleton
     abstract fun bindTransactionParserRepository(
-        impl: OpenRouterTransactionParser
+        impl: ProxyTransactionParser
     ): TransactionParserRepository
 
     companion object {
@@ -33,8 +33,8 @@ abstract class NetworkModule {
             .build()
 
         @Provides
-        @Named("openrouter_api_key")
-        fun provideOpenRouterApiKey(): String = BuildConfig.OPENROUTER_API_KEY
+        @Named("ai_proxy_url")
+        fun provideAiProxyUrl(): String = BuildConfig.AI_PROXY_URL
 
         @Provides
         @Named("update_manifest_url")
