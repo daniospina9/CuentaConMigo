@@ -11,7 +11,12 @@ import { validateParseRequest, type ParseRequest } from "./validation";
 /** Generous upper bound for a valid body: 500-char transcript + 100 account names. */
 export const MAX_BODY_BYTES = 32 * 1024;
 
+/** Matches the period of the RATE_LIMITER binding in wrangler.jsonc. */
+export const RATE_LIMIT_RETRY_AFTER_SECONDS = 60;
+
 export interface Deps {
+	/** Counts this request against the client's quota; false when the client is over the limit. */
+	isAllowed(clientKey: string): Promise<boolean>;
 	parseTransaction(request: ParseRequest): Promise<ParsedTransaction>;
 }
 
@@ -98,6 +103,19 @@ async function route(request: Request, deps: Deps): Promise<Response> {
 	if (request.method !== "POST") {
 		return errorResponse(405, "METHOD_NOT_ALLOWED", "Use POST", { Allow: "POST" });
 	}
+
+	// Before reading the body so rejected clients cost almost nothing.
+	// Cloudflare's edge always sets CF-Connecting-IP in production. Without it (wrangler dev,
+	// service bindings) every caller shares the "unknown" bucket, so make that visible in logs.
+	const clientIp = request.headers.get("CF-Connecting-IP");
+	if (clientIp === null) console.warn("CF-Connecting-IP missing: rate limiting with a shared 'unknown' key");
+	const clientKey = clientIp ?? "unknown";
+	if (!(await deps.isAllowed(clientKey))) {
+		return errorResponse(429, "RATE_LIMITED", "Too many requests, try again later", {
+			"Retry-After": String(RATE_LIMIT_RETRY_AFTER_SECONDS),
+		});
+	}
+
 	if (!isJsonContentType(request)) {
 		return errorResponse(415, "UNSUPPORTED_MEDIA_TYPE", "Content-Type must be application/json");
 	}

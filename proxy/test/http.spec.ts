@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { handleRequest, MAX_BODY_BYTES, type Deps } from "../src/http";
+import { handleRequest, MAX_BODY_BYTES, RATE_LIMIT_RETRY_AFTER_SECONDS, type Deps } from "../src/http";
 import { UpstreamError, UpstreamRateLimitError } from "../src/openrouter";
 import type { ParsedTransaction } from "../src/transaction";
 import type { ParseRequest } from "../src/validation";
@@ -27,10 +27,16 @@ const parseRequest = (body: string, init: RequestInit = {}) =>
 		...init,
 	});
 
-const fakeDeps = (overrides: Partial<Deps> = {}): Deps & { calls: ParseRequest[] } => {
+const fakeDeps = (overrides: Partial<Deps> = {}): Deps & { calls: ParseRequest[]; keys: string[] } => {
 	const calls: ParseRequest[] = [];
+	const keys: string[] = [];
 	return {
 		calls,
+		keys,
+		isAllowed: async (key) => {
+			keys.push(key);
+			return true;
+		},
 		parseTransaction: async (req) => {
 			calls.push(req);
 			return parsed;
@@ -181,5 +187,46 @@ describe("handleRequest", () => {
 		expect(response.status).toBe(502);
 		expect(text).toContain("UPSTREAM_ERROR");
 		expect(text).not.toContain("provider detail");
+	});
+
+	describe("rate limiting", () => {
+		it("answers 429 RATE_LIMITED with Retry-After when blocked, without reading the body or parsing", async () => {
+			const deps = fakeDeps({ isAllowed: async () => false });
+			const request = parseRequest(JSON.stringify(validBody));
+			const response = await handleRequest(request, deps);
+
+			expect(response.status).toBe(429);
+			expect(await errorCode(response)).toBe("RATE_LIMITED");
+			expect(response.headers.get("Retry-After")).toBe(String(RATE_LIMIT_RETRY_AFTER_SECONDS));
+			expect(RATE_LIMIT_RETRY_AFTER_SECONDS).toBe(60);
+			expect(request.bodyUsed).toBe(false);
+			expect(deps.calls).toEqual([]);
+		});
+
+		it("keys the limiter by the CF-Connecting-IP header", async () => {
+			const deps = fakeDeps();
+			await handleRequest(parseRequest(JSON.stringify(validBody), { headers: { "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.7" } }), deps);
+			expect(deps.keys).toEqual(["203.0.113.7"]);
+		});
+
+		it("falls back to the key \"unknown\" without CF-Connecting-IP", async () => {
+			const deps = fakeDeps();
+			await handleRequest(parseRequest(JSON.stringify(validBody)), deps);
+			expect(deps.keys).toEqual(["unknown"]);
+		});
+
+		it("does not count 404 or 405 requests", async () => {
+			const deps = fakeDeps();
+			await handleRequest(new Request("https://proxy.test/other", { method: "POST" }), deps);
+			await handleRequest(new Request("https://proxy.test/parse"), deps);
+			expect(deps.keys).toEqual([]);
+		});
+
+		it("counts requests that fail body validation", async () => {
+			const deps = fakeDeps();
+			const response = await handleRequest(parseRequest("{}"), deps);
+			expect(response.status).toBe(400);
+			expect(deps.keys).toHaveLength(1);
+		});
 	});
 });

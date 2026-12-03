@@ -5,6 +5,9 @@
 	"vars": {
 		"OPENROUTER_MODEL": "qwen/qwen3.5-flash-02-23",
 	},
+	"ratelimits": [
+		{ "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
+	],
 	"observability": {
 		"enabled": true,
 	},
