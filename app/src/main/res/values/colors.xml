@@ -8,6 +8,6 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
     <color name="window_background">#FFF8FBF5</color>
-    <!-- Brand green (midpoint of the launcher icon gradient). Used by the system splash and the daily intro. -->
+    <!-- Brand green (midpoint of the launcher icon gradient). Used by the system splash and the intro. -->
     <color name="splash_background">#FF248D3B</color>
 </resources>

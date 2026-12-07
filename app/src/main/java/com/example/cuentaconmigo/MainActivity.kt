@@ -16,9 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import com.example.cuentaconmigo.features.intro.DailyIntroGate
-import com.example.cuentaconmigo.features.intro.DailyIntroScreen
-import com.example.cuentaconmigo.features.intro.SharedPreferencesLastIntroDateStore
+import com.example.cuentaconmigo.features.intro.IntroScreen
 import com.example.cuentaconmigo.features.main.AppNavGraph
 import com.example.cuentaconmigo.ui.theme.CuentaConMigoTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -29,9 +27,8 @@ class MainActivity : ComponentActivity() {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
 
-        // Only a fresh launch is eligible; rotation/recreation must not replay the intro.
-        val showIntro = savedInstanceState == null &&
-            DailyIntroGate(SharedPreferencesLastIntroDateStore(this)).shouldShowAndMark()
+        // Every fresh launch shows the intro; rotation/recreation must not replay it.
+        val showIntro = savedInstanceState == null
 
         splashScreen.setOnExitAnimationListener { provider ->
             if (showIntro) {
@@ -63,7 +60,7 @@ class MainActivity : ComponentActivity() {
                         visible = introVisible,
                         exit = fadeOut(tween(INTRO_FADE_MS)),
                     ) {
-                        DailyIntroScreen(onFinished = { introVisible = false })
+                        IntroScreen(onFinished = { introVisible = false })
                     }
                 }
             }

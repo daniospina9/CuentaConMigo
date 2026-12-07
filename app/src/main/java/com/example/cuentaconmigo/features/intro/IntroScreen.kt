@@ -51,7 +51,7 @@ private const val TaglineReadingTimeMillis = 1_500L
  * then lifts the logo and reveals the tagline. Tap anywhere to skip.
  */
 @Composable
-fun DailyIntroScreen(onFinished: () -> Unit) {
+fun IntroScreen(onFinished: () -> Unit) {
     val density = LocalDensity.current
     val logoShift = remember { Animatable(0f) }
     val taglineProgress = remember { Animatable(0f) }
