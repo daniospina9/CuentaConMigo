@@ -315,7 +315,7 @@ fun CreditCardDetailScreen(
                     )
                 }
             } else {
-                items(transactions, key = { it.id }) { tx ->
+                items(transactions, key = { creditCardTxListKey(it.id) }) { tx ->
                     CreditCardTxRow(
                         tx = tx,
                         onEdit = { txToEdit = tx },
@@ -343,7 +343,7 @@ fun CreditCardDetailScreen(
                     )
                 }
             } else {
-                items(extracts, key = { it.id }) { extract ->
+                items(extracts, key = { creditCardExtractListKey(it.id) }) { extract ->
                     ExtractRow(
                         extract = extract,
                         onEdit = { extractToEdit = extract },
@@ -1350,3 +1350,9 @@ private fun EditCreditCardDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
     )
 }
+
+// Transactions and extracts share one LazyColumn but come from different tables with
+// independent auto-increment ids, so raw ids can collide; prefix them to keep keys unique.
+internal fun creditCardTxListKey(id: Long): String = "tx_$id"
+
+internal fun creditCardExtractListKey(id: Long): String = "extract_$id"
