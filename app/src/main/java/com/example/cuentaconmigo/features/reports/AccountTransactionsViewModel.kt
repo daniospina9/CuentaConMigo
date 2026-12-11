@@ -3,6 +3,7 @@ package com.example.cuentaconmigo.features.reports
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.cuentaconmigo.core.util.matchesSearchQuery
 import com.example.cuentaconmigo.domain.model.AccountType
 import com.example.cuentaconmigo.domain.model.CreditCardTransaction
 import com.example.cuentaconmigo.domain.model.DepositAccount
@@ -44,7 +45,7 @@ class AccountTransactionsViewModel @Inject constructor(
     private val startDay: Long = checkNotNull(savedStateHandle["startDay"])
     private val endDay: Long = checkNotNull(savedStateHandle["endDay"])
 
-    val transactions: StateFlow<List<Transaction>> = flow {
+    private val allTransactions: StateFlow<List<Transaction>> = flow {
         val account = destinationAccountRepository.getById(destinationAccountId)
         val isParentAccount = account?.parentAccountId == null &&
             (account?.type == AccountType.INVESTMENT || account?.type == AccountType.SAVINGS)
@@ -70,6 +71,36 @@ class AccountTransactionsViewModel @Inject constructor(
     val loanGivenLinkedIds: StateFlow<Set<Long>> =
         simpleDebtRepository.getLinkedTransactionIdsByKind(SimpleDebtKind.GIVEN)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    fun onSearchQueryChange(query: String) { _searchQuery.value = query }
+
+    /** Whether the period has any movement at all, regardless of the active search. */
+    val hasAnyTransactions: StateFlow<Boolean> = allTransactions.map { it.isNotEmpty() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    private data class SourceIds(
+        val extract: Set<Long>, val tcPurchase: Set<Long>, val simpleDebt: Set<Long>, val loanGiven: Set<Long>
+    )
+
+    private val sourceIds = combine(
+        extractProtectedIds, tcPurchaseLinkedIds, simpleDebtLinkedIds, loanGivenLinkedIds, ::SourceIds
+    )
+
+    val transactions: StateFlow<List<Transaction>> =
+        combine(allTransactions, _searchQuery, sourceIds) { list, query, ids ->
+            list.filter { tx ->
+                matchesSearchQuery(
+                    query, tx.amount, tx.description ?: "Sin descripción",
+                    transactionSourceTag(
+                        tx.id in ids.extract, tx.id in ids.tcPurchase,
+                        tx.id in ids.simpleDebt, tx.id in ids.loanGiven
+                    )
+                )
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private var pendingDelete: Transaction? = null
 

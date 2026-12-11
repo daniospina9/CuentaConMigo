@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.cuentaconmigo.core.ui.MovementSearchField
 import com.example.cuentaconmigo.core.util.toCopString
 import com.example.cuentaconmigo.domain.model.Transaction
 import com.example.cuentaconmigo.domain.model.TransactionType
@@ -30,6 +31,8 @@ fun AccountTransactionsScreen(
     viewModel: AccountTransactionsViewModel = hiltViewModel()
 ) {
     val transactions by viewModel.transactions.collectAsState()
+    val hasAnyTransactions by viewModel.hasAnyTransactions.collectAsState()
+    val searchQuery by viewModel.searchQuery.collectAsState()
     val showDeleteConfirm by viewModel.showDeleteConfirm.collectAsState()
     val extractProtectedIds by viewModel.extractProtectedIds.collectAsState()
     val tcPurchaseLinkedIds by viewModel.tcPurchaseLinkedIds.collectAsState()
@@ -44,8 +47,12 @@ fun AccountTransactionsScreen(
 
     LaunchedEffect(errorMessage) {
         errorMessage?.let {
-            snackbarHostState.showSnackbar(it)
-            viewModel.clearError()
+            try {
+                snackbarHostState.showSnackbar(it)
+            } finally {
+                // Also runs if the screen leaves composition, so the error is not replayed on return.
+                viewModel.clearError()
+            }
         }
     }
 
@@ -92,16 +99,21 @@ fun AccountTransactionsScreen(
             )
         }
     ) { padding ->
-        if (transactions.isEmpty()) {
+        if (!hasAnyTransactions) {
             Box(
                 Modifier.fillMaxSize().padding(padding),
                 contentAlignment = Alignment.Center
             ) {
                 Text("Sin movimientos en el período seleccionado")
             }
-        } else {
-            LazyColumn(
-                Modifier.fillMaxSize().padding(padding),
+        } else Column(Modifier.fillMaxSize().padding(padding)) {
+            MovementSearchField(query = searchQuery, onQueryChange = viewModel::onSearchQueryChange)
+            if (transactions.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("Sin resultados para la búsqueda")
+                }
+            } else LazyColumn(
+                Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
                 items(transactions, key = { it.id }) { tx ->
@@ -159,13 +171,8 @@ internal fun TransactionListItem(
             ),
             headlineContent = { Text(tx.description ?: "Sin descripción") },
             supportingContent = {
-                val sourceTag = when {
-                    fromExtract -> " · Extracto TC"
-                    fromTcPurchase -> " · Tarjeta de crédito"
-                    fromLoanGiven -> " · Préstamo otorgado"
-                    fromSimpleDebt -> " · Préstamo recibido"
-                    else -> ""
-                }
+                val sourceTag = transactionSourceTag(fromExtract, fromTcPurchase, fromSimpleDebt, fromLoanGiven)
+                    ?.let { " · $it" } ?: ""
                 val categoryTag = categoryLabel?.let { " · $it" } ?: ""
                 Text(tx.date.format(formatter) + sourceTag + categoryTag)
             },
@@ -196,4 +203,18 @@ internal fun TransactionListItem(
             }
         }
     }
+}
+
+/** Source label shown next to the date in a movement row; also searchable. */
+internal fun transactionSourceTag(
+    fromExtract: Boolean,
+    fromTcPurchase: Boolean,
+    fromSimpleDebt: Boolean,
+    fromLoanGiven: Boolean
+): String? = when {
+    fromExtract -> "Extracto TC"
+    fromTcPurchase -> "Tarjeta de crédito"
+    fromLoanGiven -> "Préstamo otorgado"
+    fromSimpleDebt -> "Préstamo recibido"
+    else -> null
 }

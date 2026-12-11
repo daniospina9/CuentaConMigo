@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.cuentaconmigo.core.ui.MovementSearchField
 import com.example.cuentaconmigo.core.util.toCopString
 import com.example.cuentaconmigo.domain.model.Transaction
 import com.example.cuentaconmigo.domain.model.TransactionType
@@ -29,6 +30,8 @@ fun DepositAccountTransactionsScreen(
     viewModel: DepositAccountTransactionsViewModel = hiltViewModel()
 ) {
     val items by viewModel.items.collectAsState()
+    val hasAnyItems by viewModel.hasAnyItems.collectAsState()
+    val searchQuery by viewModel.searchQuery.collectAsState()
     val showDeleteConfirm by viewModel.showDeleteConfirm.collectAsState()
     val formatter = remember { DateTimeFormatter.ofPattern("dd MMM yyyy", Locale("es", "CO")) }
     val depositAccounts by viewModel.depositAccounts.collectAsState()
@@ -37,8 +40,12 @@ fun DepositAccountTransactionsScreen(
 
     LaunchedEffect(errorMessage) {
         errorMessage?.let {
-            snackbarHostState.showSnackbar(it)
-            viewModel.clearError()
+            try {
+                snackbarHostState.showSnackbar(it)
+            } finally {
+                // Also runs if the screen leaves composition, so the error is not replayed on return.
+                viewModel.clearError()
+            }
         }
     }
 
@@ -74,16 +81,21 @@ fun DepositAccountTransactionsScreen(
             )
         }
     ) { padding ->
-        if (items.isEmpty()) {
+        if (!hasAnyItems) {
             Box(
                 Modifier.fillMaxSize().padding(padding),
                 contentAlignment = Alignment.Center
             ) {
                 Text("Sin movimientos en esta cuenta")
             }
-        } else {
-            LazyColumn(
-                Modifier.fillMaxSize().padding(padding),
+        } else Column(Modifier.fillMaxSize().padding(padding)) {
+            MovementSearchField(query = searchQuery, onQueryChange = viewModel::onSearchQueryChange)
+            if (items.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("Sin resultados para la búsqueda")
+                }
+            } else LazyColumn(
+                Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
                 items(items, key = { it.transaction.id }) { item ->
@@ -115,11 +127,7 @@ private fun DepositTransactionListItem(
     val tx = item.transaction
     var menuExpanded by remember { mutableStateOf(false) }
 
-    val typeLabel = when {
-        item.isTransfer -> "Transferencia"
-        tx.type == TransactionType.INCOME -> "Ingreso"
-        else -> "Gasto"
-    }
+    val typeLabel = item.typeLabel
     val amountColor = if (tx.type == TransactionType.INCOME)
         MaterialTheme.colorScheme.primary
     else

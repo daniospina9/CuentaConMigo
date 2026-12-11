@@ -4,7 +4,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.cuentaconmigo.domain.model.DepositAccount
+import com.example.cuentaconmigo.core.util.matchesSearchQuery
 import com.example.cuentaconmigo.domain.model.Transaction
+import com.example.cuentaconmigo.domain.model.TransactionType
 import com.example.cuentaconmigo.domain.repository.AssetOperationRepository
 import com.example.cuentaconmigo.domain.repository.DepositAccountRepository
 import com.example.cuentaconmigo.domain.repository.DestinationAccountRepository
@@ -26,7 +28,15 @@ data class DepositTransactionItem(
     val destinationName: String?,
     val isTransfer: Boolean,
     val isLinkedToSimpleDebt: Boolean
-)
+) {
+    /** Label shown in the row's chip; also searchable. */
+    val typeLabel: String
+        get() = when {
+            isTransfer -> "Transferencia"
+            transaction.type == TransactionType.INCOME -> "Ingreso"
+            else -> "Gasto"
+        }
+}
 
 @HiltViewModel
 class DepositAccountTransactionsViewModel @Inject constructor(
@@ -46,7 +56,12 @@ class DepositAccountTransactionsViewModel @Inject constructor(
     private val userId: Long = checkNotNull(savedStateHandle["userId"])
     private val depositAccountId: Long = checkNotNull(savedStateHandle["depositAccountId"])
 
-    val items: StateFlow<List<DepositTransactionItem>> = combine(
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    fun onSearchQueryChange(query: String) { _searchQuery.value = query }
+
+    private val allItems: SharedFlow<List<DepositTransactionItem>> = combine(
         transactionRepository.getAllByDepositAccount(depositAccountId),
         destinationAccountRepository.getByUser(userId),
         simpleDebtRepository.getAllLinkedTransactionIds()
@@ -58,6 +73,19 @@ class DepositAccountTransactionsViewModel @Inject constructor(
                 destinationName = tx.destinationAccountId?.let { nameById[it] },
                 isTransfer = tx.transferGroupId != null,
                 isLinkedToSimpleDebt = tx.id in simpleDebtLinkedIds
+            )
+        }
+    }.shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+
+    /** Whether the account has any movement at all, regardless of the active search. */
+    val hasAnyItems: StateFlow<Boolean> = allItems.map { it.isNotEmpty() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    val items: StateFlow<List<DepositTransactionItem>> = combine(allItems, _searchQuery) { list, query ->
+        list.filter {
+            matchesSearchQuery(
+                query, it.transaction.amount,
+                it.transaction.description, it.destinationName, it.typeLabel
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
