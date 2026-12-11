@@ -8,6 +8,7 @@ import com.example.cuentaconmigo.domain.model.DestinationAccount
 import com.example.cuentaconmigo.domain.repository.DestinationAccountRepository
 import com.example.cuentaconmigo.domain.repository.SavingsMovementRepository
 import com.example.cuentaconmigo.domain.repository.TransactionRepository
+import com.example.cuentaconmigo.domain.usecase.DeleteDestinationAccountUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -18,6 +19,7 @@ class SavingsDetailViewModel @Inject constructor(
     private val destinationAccountRepository: DestinationAccountRepository,
     private val savingsMovementRepository: SavingsMovementRepository,
     private val transactionRepository: TransactionRepository,
+    private val deleteDestinationAccountUseCase: DeleteDestinationAccountUseCase,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -77,7 +79,7 @@ class SavingsDetailViewModel @Inject constructor(
 
     fun deleteSubAccount(account: DestinationAccount) {
         viewModelScope.launch {
-            destinationAccountRepository.delete(account)
+            deleteDestinationAccountUseCase(account)
                 .onFailure { _errorMessage.value = it.message ?: "No se pudo eliminar la subcuenta" }
         }
     }

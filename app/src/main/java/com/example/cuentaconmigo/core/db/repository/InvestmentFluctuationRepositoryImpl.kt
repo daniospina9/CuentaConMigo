@@ -27,6 +27,9 @@ class InvestmentFluctuationRepositoryImpl @Inject constructor(
     override fun getBalance(userId: Long, accountId: Long): Flow<Long> =
         dao.getBalance(userId, accountId)
 
+    override suspend fun hasFluctuations(accountId: Long): Boolean =
+        dao.countByAccount(accountId) > 0
+
     override suspend fun deleteByWithdrawalGroupId(withdrawalGroupId: String) =
         dao.deleteByWithdrawalGroupId(withdrawalGroupId)
 }

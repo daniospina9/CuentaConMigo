@@ -19,6 +19,9 @@ interface SavingsMovementDao {
     @Query("SELECT COALESCE(SUM(amount), 0) FROM savings_movements WHERE subAccountId = :subAccountId")
     fun getBalance(subAccountId: Long): Flow<Long>
 
+    @Query("SELECT COUNT(*) FROM savings_movements WHERE subAccountId = :subAccountId")
+    suspend fun countBySubAccount(subAccountId: Long): Int
+
     @Query("DELETE FROM savings_movements WHERE groupId = :groupId")
     suspend fun deleteByGroupId(groupId: String)
 }

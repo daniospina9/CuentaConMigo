@@ -73,7 +73,7 @@ abstract class AppDatabase : RoomDatabase() {
         // funciona en anotaciones porque es constante de compilación) y en
         // DatabaseBackupManager para validar que un backup no sea de una versión más
         // nueva que la que soporta esta build (Room no soporta downgrade).
-        const val SCHEMA_VERSION = 18
+        const val SCHEMA_VERSION = 19
 
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(database: SupportSQLiteDatabase) {
@@ -340,6 +340,20 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(database: SupportSQLiteDatabase) {
                 // Discriminador de tipo de cuenta: las existentes quedan como préstamos recibidos.
                 database.execSQL("ALTER TABLE simple_debts ADD COLUMN kind TEXT NOT NULL DEFAULT 'RECEIVED'")
+            }
+        }
+
+        // Starter accounts used to be seeded as isDefault = 1 (locked). isDefault now means
+        // "system account", so unlock the old seeded ones. "Pago de Intereses" and
+        // "Préstamos Otorgados" stay locked.
+        const val UNLOCK_SEEDED_ACCOUNTS_SQL =
+            "UPDATE destination_accounts SET isDefault = 0 WHERE isDefault = 1 AND name IN (" +
+                "'Necesidades Básicas','Juegos y Diversión','Ahorros a Largo Plazo para gastar'," +
+                "'Donativos','Inversiones')"
+
+        val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(UNLOCK_SEEDED_ACCOUNTS_SQL)
             }
         }
 

@@ -30,6 +30,9 @@ interface InvestmentFluctuationDao {
     """)
     fun getBalance(userId: Long, accountId: Long): Flow<Long>
 
+    @Query("SELECT COUNT(*) FROM investment_fluctuations WHERE destinationAccountId = :accountId")
+    suspend fun countByAccount(accountId: Long): Int
+
     @Query("DELETE FROM investment_fluctuations WHERE withdrawalGroupId = :withdrawalGroupId")
     suspend fun deleteByWithdrawalGroupId(withdrawalGroupId: String)
 }

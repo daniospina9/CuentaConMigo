@@ -27,6 +27,9 @@ class SavingsMovementRepositoryImpl @Inject constructor(
     override suspend fun delete(movement: SavingsMovement) =
         dao.delete(movement.toEntity())
 
+    override suspend fun hasMovements(subAccountId: Long): Boolean =
+        dao.countBySubAccount(subAccountId) > 0
+
     override suspend fun deleteByGroupId(groupId: String) =
         dao.deleteByGroupId(groupId)
 }

@@ -8,5 +8,6 @@ interface SavingsMovementRepository {
     fun getBalance(subAccountId: Long): Flow<Long>
     suspend fun insert(movement: SavingsMovement): Long
     suspend fun delete(movement: SavingsMovement)
+    suspend fun hasMovements(subAccountId: Long): Boolean
     suspend fun deleteByGroupId(groupId: String)
 }
