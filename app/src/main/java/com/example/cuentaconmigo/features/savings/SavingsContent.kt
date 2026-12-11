@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.cuentaconmigo.domain.model.DestinationAccount
@@ -17,13 +18,29 @@ import com.example.cuentaconmigo.domain.model.DestinationAccount
 @Composable
 fun SavingsContent(
     onNavigateToDetail: (accountId: Long) -> Unit,
+    bottomPadding: Dp = 0.dp,
     viewModel: SavingsViewModel = hiltViewModel()
 ) {
     val accounts by viewModel.accounts.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
     var showCreateDialog by remember { mutableStateOf(false) }
 
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(errorMessage) {
+        errorMessage?.let {
+            try {
+                snackbarHostState.showSnackbar(it)
+            } finally {
+                // Also runs if the screen leaves composition, so the error is not replayed on return.
+                viewModel.clearError()
+            }
+        }
+    }
+
     Scaffold(
+        // Lifted above the floating bottom bar owned by MainScreen.
+        snackbarHost = { SnackbarHost(snackbarHostState, Modifier.padding(bottom = bottomPadding)) },
         floatingActionButton = {
             FloatingActionButton(onClick = { showCreateDialog = true }) {
                 Icon(Icons.Default.Add, contentDescription = "Nueva cuenta de ahorro")
@@ -60,11 +77,6 @@ fun SavingsContent(
             },
             onDismiss = { showCreateDialog = false }
         )
-    }
-
-    errorMessage?.let { msg ->
-        LaunchedEffect(msg) { viewModel.clearError() }
-        Snackbar(modifier = Modifier.padding(16.dp)) { Text(msg) }
     }
 }
 

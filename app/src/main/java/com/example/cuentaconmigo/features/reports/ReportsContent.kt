@@ -9,7 +9,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -38,181 +37,197 @@ fun ReportsContent(
     var accountToDelete by remember { mutableStateOf<DestinationAccount?>(null) }
     var orphanIdToForceDelete by remember { mutableStateOf<Long?>(null) }
 
-    Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            FilterChip(
-                selected = dateFilter == DateFilter.ALL_TIME,
-                onClick = { viewModel.setDateFilter(DateFilter.ALL_TIME) },
-                label = { Text("Todo el historial") }
-            )
-            FilterChip(
-                selected = dateFilter == DateFilter.THIS_MONTH,
-                onClick = { viewModel.setDateFilter(DateFilter.THIS_MONTH) },
-                label = { Text("Este mes") }
-            )
-        }
+    val snackbarHostState = remember { SnackbarHostState() }
 
-        if (reportState.isLoading) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+    LaunchedEffect(errorMessage) {
+        errorMessage?.let {
+            try {
+                snackbarHostState.showSnackbar(it)
+            } finally {
+                // Also runs if the screen leaves composition, so the error is not replayed on return.
+                viewModel.clearError()
             }
-            return@Column
         }
+    }
 
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = bottomPadding)
-        ) {
-            item {
-                Text(
-                    "Gastos por categoría",
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = dateFilter == DateFilter.ALL_TIME,
+                    onClick = { viewModel.setDateFilter(DateFilter.ALL_TIME) },
+                    label = { Text("Todo el historial") }
+                )
+                FilterChip(
+                    selected = dateFilter == DateFilter.THIS_MONTH,
+                    onClick = { viewModel.setDateFilter(DateFilter.THIS_MONTH) },
+                    label = { Text("Este mes") }
                 )
             }
 
-            if (reportState.expensePercentages.isEmpty()) {
-                item {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(32.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("Sin gastos en el período seleccionado")
-                    }
+            if (reportState.isLoading) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
                 }
-            } else {
-                items(reportState.expensePercentages) { item ->
-                    val fullAccount = destinationAccounts.find { it.id == item.destinationAccountId }
-                    val isOrphaned = fullAccount == null
-                    val isEditable = fullAccount?.isDefault == false
-                    Box {
-                        ExpenseRow(
-                            item = item,
-                            onClick = {
-                                val (startDay, endDay) = viewModel.currentDateRange()
-                                navController.navigate(
-                                    Routes.accountTransactions(
-                                        userId = userId,
-                                        destinationAccountId = item.destinationAccountId,
-                                        accountName = item.destinationAccountName,
-                                        startDay = startDay,
-                                        endDay = endDay
-                                    )
-                                )
-                            },
-                            onLongClick = {
-                                if (isOrphaned || isEditable) menuForAccountId = item.destinationAccountId
-                            }
-                        )
-                        DropdownMenu(
-                            expanded = menuForAccountId == item.destinationAccountId,
-                            onDismissRequest = { menuForAccountId = null }
-                        ) {
-                            if (isOrphaned) {
-                                DropdownMenuItem(
-                                    text = { Text("Forzar eliminación", color = MaterialTheme.colorScheme.error) },
-                                    onClick = {
-                                        orphanIdToForceDelete = item.destinationAccountId
-                                        menuForAccountId = null
-                                    }
-                                )
-                            } else {
-                                DropdownMenuItem(
-                                    text = { Text("Editar nombre") },
-                                    onClick = {
-                                        accountToEdit = fullAccount
-                                        menuForAccountId = null
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Eliminar", color = MaterialTheme.colorScheme.error) },
-                                    onClick = {
-                                        accountToDelete = fullAccount
-                                        menuForAccountId = null
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    HorizontalDivider()
-                }
-                item {
-                    val grandTotal = reportState.expenseTotals.sumOf { it.total }
-                    ListItem(
-                        headlineContent = {
-                            Text("Total", style = MaterialTheme.typography.titleSmall)
-                        },
-                        trailingContent = {
-                            Text(grandTotal.toCopString(), style = MaterialTheme.typography.titleSmall)
-                        }
-                    )
-                    HorizontalDivider()
-                }
+                return@Column
             }
 
-            item {
-                OutlinedButton(
-                    onClick = { navController.navigate(Routes.financialReport(userId)) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                ) {
-                    Text("Generar informe personalizado")
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = bottomPadding)
+            ) {
+                item {
+                    Text(
+                        "Gastos por categoría",
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                }
+
+                if (reportState.expensePercentages.isEmpty()) {
+                    item {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(32.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("Sin gastos en el período seleccionado")
+                        }
+                    }
+                } else {
+                    items(reportState.expensePercentages) { item ->
+                        val fullAccount = destinationAccounts.find { it.id == item.destinationAccountId }
+                        val isOrphaned = fullAccount == null
+                        val isEditable = fullAccount?.isDefault == false
+                        Box {
+                            ExpenseRow(
+                                item = item,
+                                onClick = {
+                                    val (startDay, endDay) = viewModel.currentDateRange()
+                                    navController.navigate(
+                                        Routes.accountTransactions(
+                                            userId = userId,
+                                            destinationAccountId = item.destinationAccountId,
+                                            accountName = item.destinationAccountName,
+                                            startDay = startDay,
+                                            endDay = endDay
+                                        )
+                                    )
+                                },
+                                onLongClick = {
+                                    if (isOrphaned || isEditable) menuForAccountId = item.destinationAccountId
+                                }
+                            )
+                            DropdownMenu(
+                                expanded = menuForAccountId == item.destinationAccountId,
+                                onDismissRequest = { menuForAccountId = null }
+                            ) {
+                                if (isOrphaned) {
+                                    DropdownMenuItem(
+                                        text = { Text("Forzar eliminación", color = MaterialTheme.colorScheme.error) },
+                                        onClick = {
+                                            orphanIdToForceDelete = item.destinationAccountId
+                                            menuForAccountId = null
+                                        }
+                                    )
+                                } else {
+                                    DropdownMenuItem(
+                                        text = { Text("Editar nombre") },
+                                        onClick = {
+                                            accountToEdit = fullAccount
+                                            menuForAccountId = null
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Eliminar", color = MaterialTheme.colorScheme.error) },
+                                        onClick = {
+                                            accountToDelete = fullAccount
+                                            menuForAccountId = null
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        HorizontalDivider()
+                    }
+                    item {
+                        val grandTotal = reportState.expenseTotals.sumOf { it.total }
+                        ListItem(
+                            headlineContent = {
+                                Text("Total", style = MaterialTheme.typography.titleSmall)
+                            },
+                            trailingContent = {
+                                Text(grandTotal.toCopString(), style = MaterialTheme.typography.titleSmall)
+                            }
+                        )
+                        HorizontalDivider()
+                    }
+                }
+
+                item {
+                    OutlinedButton(
+                        onClick = { navController.navigate(Routes.financialReport(userId)) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                    ) {
+                        Text("Generar informe personalizado")
+                    }
                 }
             }
         }
-    }
 
-    orphanIdToForceDelete?.let { accountId ->
-        AlertDialog(
-            onDismissRequest = { orphanIdToForceDelete = null },
-            title = { Text("Forzar eliminación") },
-            text = { Text("Esta cuenta no existe pero tiene transacciones registradas. ¿Eliminar la cuenta y todas sus transacciones?") },
-            confirmButton = {
-                TextButton(onClick = { viewModel.forceDeleteOrphaned(accountId); orphanIdToForceDelete = null }) {
-                    Text("Eliminar todo", color = MaterialTheme.colorScheme.error)
+        orphanIdToForceDelete?.let { accountId ->
+            AlertDialog(
+                onDismissRequest = { orphanIdToForceDelete = null },
+                title = { Text("Forzar eliminación") },
+                text = { Text("Esta cuenta no existe pero tiene transacciones registradas. ¿Eliminar la cuenta y todas sus transacciones?") },
+                confirmButton = {
+                    TextButton(onClick = { viewModel.forceDeleteOrphaned(accountId); orphanIdToForceDelete = null }) {
+                        Text("Eliminar todo", color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { orphanIdToForceDelete = null }) { Text("Cancelar") }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { orphanIdToForceDelete = null }) { Text("Cancelar") }
-            }
-        )
-    }
+            )
+        }
 
-    accountToEdit?.let { account ->
-        EditAccountNameDialog(
-            initialName = account.name,
-            onConfirm = { name -> viewModel.updateAccount(account, name); accountToEdit = null },
-            onDismiss = { accountToEdit = null }
-        )
-    }
+        accountToEdit?.let { account ->
+            EditAccountNameDialog(
+                initialName = account.name,
+                onConfirm = { name -> viewModel.updateAccount(account, name); accountToEdit = null },
+                onDismiss = { accountToEdit = null }
+            )
+        }
 
-    accountToDelete?.let { account ->
-        AlertDialog(
-            onDismissRequest = { accountToDelete = null },
-            title = { Text("Eliminar cuenta") },
-            text = { Text("¿Eliminar \"${account.name}\"? Esta acción no se puede deshacer.") },
-            confirmButton = {
-                TextButton(onClick = { viewModel.deleteAccount(account); accountToDelete = null }) {
-                    Text("Eliminar", color = MaterialTheme.colorScheme.error)
+        accountToDelete?.let { account ->
+            AlertDialog(
+                onDismissRequest = { accountToDelete = null },
+                title = { Text("Eliminar cuenta") },
+                text = { Text("¿Eliminar \"${account.name}\"? Esta acción no se puede deshacer.") },
+                confirmButton = {
+                    TextButton(onClick = { viewModel.deleteAccount(account); accountToDelete = null }) {
+                        Text("Eliminar", color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { accountToDelete = null }) { Text("Cancelar") }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { accountToDelete = null }) { Text("Cancelar") }
-            }
-        )
-    }
+            )
+        }
 
-    errorMessage?.let { msg ->
-        LaunchedEffect(msg) { delay(3_000); viewModel.clearError() }
-        Snackbar(modifier = Modifier.padding(16.dp)) { Text(msg) }
+    // Lifted above the floating bottom bar owned by MainScreen.
+    SnackbarHost(
+        snackbarHostState,
+        Modifier.align(Alignment.BottomCenter).padding(bottom = bottomPadding)
+    )
     }
 }
 

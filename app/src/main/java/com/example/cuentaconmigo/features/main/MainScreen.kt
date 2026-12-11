@@ -53,12 +53,14 @@ fun MainScreen(userId: Long, navController: NavController) {
                     HomeTab.SAVINGS -> SavingsContent(
                         onNavigateToDetail = { accountId ->
                             navController.navigate(Routes.savingsDetail(userId, accountId))
-                        }
+                        },
+                        bottomPadding = bottomBarHeight
                     )
                     HomeTab.INVESTMENTS -> InvestmentContent(
                         onNavigateToDetail = { accountId ->
                             navController.navigate(Routes.investmentDetail(userId, accountId))
-                        }
+                        },
+                        bottomPadding = bottomBarHeight
                     )
                     HomeTab.REPORTS -> ReportsContent(
                         userId = userId,

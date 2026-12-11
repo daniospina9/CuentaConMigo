@@ -31,7 +31,21 @@ fun TransferScreen(
         if (state.isSaved) onSaved()
     }
 
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(state.errorMessage) {
+        state.errorMessage?.let {
+            try {
+                snackbarHostState.showSnackbar(it)
+            } finally {
+                // Also runs if the screen leaves composition, so the error is not replayed on return.
+                viewModel.clearError()
+            }
+        }
+    }
+
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Transferencia entre cuentas") },
@@ -112,11 +126,6 @@ fun TransferScreen(
             ) {
                 Text("Transferir")
             }
-        }
-
-        state.errorMessage?.let { msg ->
-            LaunchedEffect(msg) { viewModel.clearError() }
-            Snackbar(modifier = Modifier.padding(16.dp)) { Text(msg) }
         }
     }
 }

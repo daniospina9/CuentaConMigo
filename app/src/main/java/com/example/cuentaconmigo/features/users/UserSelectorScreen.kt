@@ -25,7 +25,21 @@ fun UserSelectorScreen(
     val errorMessage by viewModel.errorMessage.collectAsState()
     var showCreateDialog by remember { mutableStateOf(false) }
 
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(errorMessage) {
+        errorMessage?.let {
+            try {
+                snackbarHostState.showSnackbar(it)
+            } finally {
+                // Also runs if the screen leaves composition, so the error is not replayed on return.
+                viewModel.clearError()
+            }
+        }
+    }
+
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(title = { Text("CuentaConMigo") })
         },
@@ -71,16 +85,6 @@ fun UserSelectorScreen(
                 },
                 onDismiss = { showCreateDialog = false }
             )
-        }
-
-        errorMessage?.let { msg ->
-            LaunchedEffect(msg) {
-                viewModel.clearError()
-            }
-            Snackbar(
-                modifier = Modifier.padding(16.dp),
-                action = { TextButton(onClick = { viewModel.clearError() }) { Text("OK") } }
-            ) { Text(msg) }
         }
     }
 }

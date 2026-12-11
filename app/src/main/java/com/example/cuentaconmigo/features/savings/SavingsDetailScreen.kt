@@ -31,7 +31,21 @@ fun SavingsDetailScreen(
     var accountToEdit by remember { mutableStateOf<DestinationAccount?>(null) }
     var accountToDelete by remember { mutableStateOf<DestinationAccount?>(null) }
 
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(errorMessage) {
+        errorMessage?.let {
+            try {
+                snackbarHostState.showSnackbar(it)
+            } finally {
+                // Also runs if the screen leaves composition, so the error is not replayed on return.
+                viewModel.clearError()
+            }
+        }
+    }
+
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(parentAccount?.name ?: "") },
@@ -110,11 +124,6 @@ fun SavingsDetailScreen(
                 TextButton(onClick = { accountToDelete = null }) { Text("Cancelar") }
             }
         )
-    }
-
-    errorMessage?.let { msg ->
-        LaunchedEffect(msg) { viewModel.clearError() }
-        Snackbar(modifier = Modifier.padding(16.dp)) { Text(msg) }
     }
 }
 

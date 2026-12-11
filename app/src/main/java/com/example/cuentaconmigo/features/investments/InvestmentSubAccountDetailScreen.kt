@@ -39,7 +39,21 @@ fun InvestmentSubAccountDetailScreen(
 
     val hasFab = account?.investmentSubtype != InvestmentSubtype.EXPENSE && account != null
 
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(errorMessage) {
+        errorMessage?.let {
+            try {
+                snackbarHostState.showSnackbar(it)
+            } finally {
+                // Also runs if the screen leaves composition, so the error is not replayed on return.
+                viewModel.clearError()
+            }
+        }
+    }
+
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(account?.name ?: "") },
@@ -78,11 +92,6 @@ fun InvestmentSubAccountDetailScreen(
             )
             else -> {}
         }
-    }
-
-    errorMessage?.let { msg ->
-        LaunchedEffect(msg) { viewModel.clearError() }
-        Snackbar(modifier = Modifier.padding(16.dp)) { Text(msg) }
     }
 }
 

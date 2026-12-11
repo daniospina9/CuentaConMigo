@@ -10,7 +10,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -30,7 +29,21 @@ fun DestinationAccountListScreen(
     var accountToEdit by remember { mutableStateOf<DestinationAccount?>(null) }
     var accountToDelete by remember { mutableStateOf<DestinationAccount?>(null) }
 
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(errorMessage) {
+        errorMessage?.let {
+            try {
+                snackbarHostState.showSnackbar(it)
+            } finally {
+                // Also runs if the screen leaves composition, so the error is not replayed on return.
+                viewModel.clearError()
+            }
+        }
+    }
+
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = { TopAppBar(title = { Text("Cuentas de Destino") }) },
         floatingActionButton = {
             FloatingActionButton(onClick = { showCreateDialog = true }) {
@@ -100,11 +113,6 @@ fun DestinationAccountListScreen(
                 },
                 dismissButton = { TextButton(onClick = { accountToDelete = null }) { Text("Cancelar") } }
             )
-        }
-
-        errorMessage?.let { msg ->
-            LaunchedEffect(msg) { delay(3_000); viewModel.clearError() }
-            Snackbar(modifier = Modifier.padding(16.dp)) { Text(msg) }
         }
     }
 }
